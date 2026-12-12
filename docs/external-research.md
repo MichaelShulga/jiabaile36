@@ -278,6 +278,26 @@ Relevant existing work:
 
 This remains an optional experiment, not a replacement for the verified XN297LBW transmitter. No direct nRF52840 Jiabaile RX/TX validation is recorded.
 
+## SC7I22 IMU — full programming documentation
+
+The owner located the full Silan SC7I22 manual, version 0.4 (43 pages, Chinese, distributed via GTAI), on 2026-12-12:
+
+- **[SC7I22 full manual, v0.4 (PDF)](https://docs.gtai-tech.com/static-file/4b9e667b-169b-478a-b9be-260a8231dc3a/6ff18a5f-200a-45dc-b6ed-9dc38d455abd.pdf)**
+- [GTAI product documentation page](https://docs.gtai-tech.com/node/019d1ae6-256a-792c-99f9-c510bc46fc70)
+
+Unlike the short public datasheet, this manual includes the register map, interface protocol and operating-mode configuration. The owner's identification of the board IMU as SC7I22 is consistent with the package marking `7I22` in the manual (p. 1).
+
+Useful starting points:
+
+- p. 7: pin 13 = SCL, pin 14 = SDA; pin 12 (CSB) selects I2C when high.
+- pp. 10–11: 7-bit I2C address 0x18 or 0x19, selected by SA0; repeated START for register reads.
+- p. 14: WHO_AM_I at 0x01, expected 0x6A; COM_CFG at 0x05; accelerometer data 0x0C–0x11, gyro data 0x12–0x17.
+- p. 15: ACC_CONF/ACC_RANGE at 0x40/0x41, GYR_CONF/GYR_RANGE at 0x42/0x43, SOFT_RST at 0x4A, PWR_CTRL at 0x7D.
+
+Use this exact manual rather than the related SC7U22 driver: its communication configuration register differs. Do not write reserved registers.
+
+The car's two traced IMU lines reach PAN7420 pin 5/PB06 and pin 6/PB07 (see [bench findings](bench-findings.md)). SCL=PB06 and SDA=PB07 is the likely hardware-I2C mapping, not a confirmed board-level assignment. Verify by reading WHO_AM_I; if necessary, try the swapped assignment using open-drain software I2C. No working custom IMU driver on the car has been demonstrated yet. The full manual makes independent driver development possible without reverse-engineering the stock IMU initialization.
+
 ## Product / spare-part context
 
 Jiabaile/JBL product family information previously used during research:
