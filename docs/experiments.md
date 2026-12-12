@@ -52,7 +52,7 @@ An intermediate firmware exposed the received handset as a standard USB HID game
 
 The separate earlier CDC implementation documented 120 idle USB status round trips: median 0.97 ms, p95 1.30 ms. These are host↔XIAO measurements, not RF reception or actuator latency. Raw samples are not available here. [Historical timing notes](https://github.com/MichaelShulga/racing43/blob/3249c88aab67d99e61ed388ddd5337e38c084de3/firmware/jiabaile36/README.md).
 
-By 6 Dec, main moved to native USB Serial/JTAG CDC with a three-byte binary frame and a standard ROS teleop pipeline. [CDC integration commit](https://github.com/MichaelShulga/racing43/commit/fcc45da9624bd91265d72e5345ccb646abc0f832). No controlled HID-vs-CDC benchmark or explicit reason for the transport change was found; do not infer that HID failed or was slower. The current bridge does not receive the stock handset.
+By 6 Dec, main moved to native USB Serial/JTAG CDC with a three-byte binary frame and a standard ROS teleop pipeline. [CDC integration commit](https://github.com/MichaelShulga/racing43/commit/fcc45da9624bd91265d72e5345ccb646abc0f832). **Reason for switching (owner, confirmed 12 Dec):** firmware uploads with the HID configuration required physically pressing the board's button to enter the flashing mode. With the native USB Serial/JTAG CDC configuration, uploads can be initiated from the host without pressing a button. CDC was chosen for easier firmware iteration, not because HID control failed or was shown to be slower. No controlled HID-vs-CDC latency comparison is available. The current bridge does not receive the stock handset.
 
 ## 2026-12-07 — Physical calibration and driving integration
 
