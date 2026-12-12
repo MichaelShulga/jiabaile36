@@ -162,13 +162,13 @@ The implementation also contains binding and frequency-hopping logic.
 
 ### Important compatibility caveat
 
-This existing reverse engineering is **not yet proven to match the 1:36 PAN7420 car**.
+A profile adapted from this implementation subsequently worked for direct control of the stock 1:36 PAN7420 car. This does not establish full bidirectional compatibility or every protocol field. See [radio protocol](radio-protocol.md) and [experiment history](experiments.md).
 
 Observed firsthand:
 
 - a 1:43 non-gyro Jiabaile car and its remote do not cross-bind with the 1:36 gyro car / remote.
 
-That does not prove a different physical RF layer. It may be explained by different bind/address/payload logic. Therefore the existing `JIABAILE_GYRO` implementation is a valuable starting point, not a confirmed drop-in protocol for the 1:36 model.
+That does not prove a different physical RF layer. It may be explained by different bind/address/payload logic. The non-cross-binding observation alone does not determine the physical layer.
 
 ## XN297 emulation
 
@@ -181,7 +181,7 @@ The Multiprotocol project's `XN297_EMU.ino` shows that much of XN297 compatibili
 - payload transformation;
 - channel hopping.
 
-That is the basis for the conservative PC-transmitter design:
+That was the basis for the initial PC-transmitter design (TX worked; the stock-handset RX test failed):
 
 ```text
 PC -> XIAO -> SPI -> nRF24L01+ -> stock car
@@ -201,7 +201,7 @@ Relevant facts:
 - 1 Mbps is sufficient for the existing `JIABAILE_GYRO` implementation;
 - 3.3 V-class supply; do not treat 5 V as a normal VCC input.
 
-A compact "mini" nRF24L01+ module with PCB antenna is attractive for the transmitter because no PA/LNA is needed for this use case.
+A compact mini nRF24L01+ module was used in the initial working TX experiment. The current transmitter uses XN297LBW instead.
 
 Typical module signals:
 
@@ -217,6 +217,17 @@ IRQ
 ```
 
 For a simple transmitter, IRQ can initially be left unused.
+
+## Native XN297L and related radios
+
+- [Panchip XN297L series specification](https://www.panchip.com/static/upload/file/20220915/1663227068200329.pdf): SOP-8 interface, native packet handling, normal/enhanced burst and ACK payload features.
+- [Panchip SOP8 guidance](https://bbs.panchip.com/forum.php?mod=viewthread&tid=8269): used for CE sequencing and avoiding SPI during TX.
+- [IOsetting XN297LBW three-wire driver example](https://github.com/IOsetting/py32f0-template/tree/main/Examples/PY32F0xx/LL/GPIO/XN297LBW_Wireless): source of analog radio settings used by the working driver.
+- [PAN211x series datasheet](https://docs.panchip.com/pan211xdk-doc/_static/asset/PAN211xseriesDatasheetV1.4.pdf): another candidate with advertised PAN1026/XN297L packet compatibility; not tested here.
+- [XN297L ESP32 driver](https://github.com/amir684/XN297L): additional reference, not the current driver.
+- [Seeed XIAO ESP32-S3 documentation](https://wiki.seeedstudio.com/xiao_esp32s3_getting_started/) and [Espressif USB Serial/JTAG](https://docs.espressif.com/projects/esp-idf/en/stable/esp32s3/api-guides/usb-serial-jtag-console.html): pinout and native CDC interface.
+
+Native XN297LBW hardware was successfully reused from a donor handset PCB. See [transmitter](transmitter.md). The reported SDR deviation and failed nRF24 RX are project observations, not datasheet results; the causal explanation remains open.
 
 ## CMSIS-DAP probe options
 
@@ -242,6 +253,13 @@ Seeed also uses ESP32-S3 in its XIAO Debug Mate product family, so using ESP32-S
 
 For the first PAN experiment, RP2040 remains the simpler / more established path.
 
+### ST-Link alternative
+
+- [pyOCD supported debug probes](https://github.com/pyocd/pyOCD/blob/main/docs/debug_probes.md)
+- [pyOCD](https://github.com/pyocd/pyocd)
+
+ST-Link V2 with a suitable CMSIS-Pack target/flash algorithm was considered for SWD, without an RP2040 intermediary. Actual probe compatibility with the car, SWD access, and flash loader behavior remain unverified.
+
 ## XIAO Nordic as a one-board radio transmitter
 
 Nordic nRF52/nRF54 devices have proprietary 2.4 GHz radio hardware and are conceptually capable of replacing the external nRF24L01 in a custom implementation.
@@ -252,7 +270,13 @@ However:
 - a direct nRF52/nRF54 implementation would require porting and validating the RF framing;
 - no 1:36 Jiabaile test has yet proven this path.
 
-Therefore this is treated as a later optimization, not the lowest-risk first transmitter.
+Relevant existing work:
+
+- [radiobit](https://github.com/virtualabs/radiobit): XN297-related packet encoding and direct Nordic RADIO work on nRF51; a port to nRF52840 would still need validation.
+- [nrf_to_nrf](https://github.com/TMRh20/nrf_to_nrf): direct Nordic radio/ESB-style driver, not itself an XN297 implementation.
+- [nRF52840 RADIO specification](https://docs.nordicsemi.com/r/bundle/ps_nrf52840/page/radio.html): fixed radio modes and configurable packet fields. Framing flexibility does not imply arbitrary modulation deviation.
+
+This remains an optional experiment, not a replacement for the verified XN297LBW transmitter. No direct nRF52840 Jiabaile RX/TX validation is recorded.
 
 ## Product / spare-part context
 

@@ -1,47 +1,49 @@
 # Jiabaile 1:36 / PAN7420 reverse engineering
 
-Reverse engineering of the Jiabaile/JBL 1:36 gyro car (3611/3611A family) with a PAN7420S7FA MCU.
+Engineering notes for the Jiabaile/JBL 1:36 gyro car (3611/3611A family, PAN7420S7FA).
 
 ## Goal
 
-- control the car from a PC / ROS 2;
-- keep the original power, charger, H-bridge, servo and lighting hardware;
-- preferably reflash the original PAN7420 instead of replacing the MCU;
-- raise motor PWM above the audible range;
-- understand enough of the radio protocol to build a small PC transmitter.
+- Control the stock car from PC / ROS 2.
+- Add bidirectional communication and car telemetry, preferably by reflashing PAN7420.
+- Retain the original PCB, power latch, charger, motor driver, servo and lights.
+- Raise motor PWM above the audible range if the hardware allows it.
 
-## Current status
+## Status — 2026-12-12
 
-The car PCB is already mapped well enough to control the important hardware:
+| Area | Status |
+|---|---|
+| Car PCB | Main GPIOs, power latch, battery ADC and probable IMU bus traced |
+| PC control | Working on the stock car with XIAO ESP32-S3 + XN297LBW |
+| Earlier nRF24L01+ | TX worked; RX test using the stock remote failed |
+| Stock remote relay | RX worked with XN297LBW, but packets were lost during TX pauses; abandoned for manual control |
+| ROS 2 | Native USB CDC bridge; physical steering calibration recorded on 7 Dec |
+| Car telemetry | Not implemented; no car-side ACK or reception confirmation |
+| PAN7420 reflashing | Not confirmed; SWD access, flash backup and programming remain open |
+| Multiple cars | Not validated with this radio implementation |
 
-- motor H-bridge inputs are known;
-- servo signal is known;
-- all three light-control GPIOs are known;
-- the hardware power latch is understood and its PAN `HOLD` GPIO is known;
-- battery voltage measurement is known;
-- the probable IMU bus is exposed on four test pads and traced to PAN pins;
-- PAN power rails and the switched-power path are understood.
-
-The preferred next direction is **reflashing PAN7420 through SWD**. This has not yet been tested on the actual car.
-
-For PC radio control, the lowest-risk first implementation is **XIAO + real nRF24L01+** using the existing open-source Jiabaile/XN297 work. Compatibility of the existing `JIABAILE_GYRO` implementation with the 1:36 car is **not yet proven**.
+Receiving the stock remote was a test of the RX path for future car telemetry, not a primary project goal.
 
 ## Documentation
 
-- [Bench findings](docs/bench-findings.md) — measurements, continuity tests and board observations made on the actual 1:36 PCB.
-- [External research](docs/external-research.md) — datasheets, SDKs, existing Jiabaile reverse engineering and programming resources found online.
-- [Design notes and open questions](docs/design-notes.md) — implementation options, hypotheses, risks and ideas that are not yet verified facts.
+- [Car PCB: bench findings](docs/bench-findings.md) — physical measurements and continuity tests.
+- [Transmitter](docs/transmitter.md) — working hardware, wiring, firmware and ROS 2 interface.
+- [Radio protocol](docs/radio-protocol.md) — known packet formats, binding and timing.
+- [Experiment history](docs/experiments.md) — successful and failed approaches, why decisions were made, historical code links.
+- [External research](docs/external-research.md) — datasheets, SDKs and existing implementations.
+- [Design notes](docs/design-notes.md) — future work and unverified ideas.
 
-## Next experiments
+## Next steps
 
-1. Turn a XIAO RP2040 (or another suitable board) into a CMSIS-DAP probe and connect to PAN7420 over SWD **without erasing anything**.
-2. Try to read CPU/memory and dump the original flash.
-3. Build a minimal XIAO + nRF24L01+ transmitter and test whether the existing `JIABAILE_GYRO` protocol can bind to the stock 1:36 firmware.
-4. If it cannot, compare the 1:36 RF protocol against the existing Jiabaile implementation instead of assuming compatibility.
-5. Identify / capture the stock IMU bus only if needed for the new firmware.
+1. Preserve the stock firmware if readable: verify SWD pins, connect non-destructively, identify the MCU and attempt a flash dump before any erase.
+2. Develop and validate PAN7420 firmware, including safe startup and actuator control.
+3. Implement a scheduled command/response link with real car telemetry; measure turnaround, packet loss and failsafe behavior.
 
-## Important status convention
+## Related projects
 
-- **Verified on board** = measured or traced on the actual PCB.
-- **External fact** = supported by a linked datasheet / SDK / source repository.
-- **Hypothesis** = plausible interpretation or proposed design, not yet proven on this hardware.
+- [racing43](https://github.com/MichaelShulga/racing43) — executable transmitter firmware, ROS 2, calibration and driving code.
+- [autonomous-racing](https://github.com/MichaelShulga/autonomous-racing) — research tasks, dynamics, MPC/RL and driving experiments.
+
+This repository records engineering knowledge; executable code stays in racing43. Historical implementation links use commit SHAs.
+
+**Verified** means observed on hardware (including owner-reported results); **implemented** means present in code without necessarily having a physical validation record; **external** means documented by a linked source; **hypothesis** means not established.

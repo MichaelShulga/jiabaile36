@@ -101,115 +101,30 @@ Lowest-friction candidate:
 XIAO RP2040 -> Raspberry Pi debugprobe firmware -> CMSIS-DAP
 ```
 
-ESP32-S3 is also viable with community firmware, but is not necessary if an RP2040 is available.
+ESP32-S3 is also a candidate with community firmware. ST-Link V2 + pyOCD + Puya DFP was subsequently considered as a direct SWD alternative; no successful PAN connection has been recorded. Verify target-voltage compatibility and do not connect a probe power output to an already powered target.
 
-## PC transmitter: conservative first version
+## Bidirectional radio and telemetry
 
-Recommended first radio prototype:
+The working transmitter is now XIAO ESP32-S3 + native XN297LBW, documented in [transmitter.md](transmitter.md). Earlier nRF24, HID and handset relay approaches are recorded in [experiments.md](experiments.md).
 
-```text
-PC / ROS2
-   |
-USB
-   |
-XIAO ESP32-S3 / RP2040 / similar
-   |
-SPI
-   |
-nRF24L01+ mini module
-   |
-2.4 GHz
-   |
-stock PAN7420 car firmware
-```
+The next goal is car-originated telemetry, not receiving the handset. The failure of the half-duplex handset relay involved independent transmit schedules; it does not demonstrate failure of a coordinated command/response link.
 
-Why use a real nRF24 first:
-
-- the open-source Jiabaile implementation already targets nRF24L01;
-- XN297 emulation code is already available;
-- this avoids debugging a new radio PHY port at the same time as testing whether the 1:36 protocol matches.
-
-### nRF24 wiring
-
-Required:
+Proposed custom protocol after PAN reflashing:
 
 ```text
-3V3
-GND
-CE
-CSN
-SCK
-MOSI
-MISO
+dongle: TX command -> switch to RX -> receive response or timeout
+car:    RX command -> switch to TX -> send response -> return to RX
 ```
 
-`IRQ` is optional for the first implementation.
+Reserve a response window and guard time, then move to the next slot. Include sequence numbers, a bounded response timeout and failsafe behavior. Candidate telemetry: battery voltage, gyro measurements and status. Only add speed/encoder or steering angle telemetry if sensors actually supply these quantities.
 
-A local decoupling capacitor near the RF module (for example 10-47 uF plus the module's existing ceramics) is a practical robustness measure.
+XN297L documentation describes enhanced burst and ACK payload support; PAN SDK includes an XN297L-compatible enhanced mode example. Exact interoperability and turnaround on these particular chips remain unverified. Automatic ACK payloads may need to be prepared in advance rather than computed from the current command. A manually scheduled response is another option. The current stock-car driver uses normal burst with auto-ACK disabled.
 
-### 1:36 protocol uncertainty
+Do not assume the previous 8.205 ms slot or the simulated 2.5 ms relay turnaround is the minimum possible custom-protocol period. Measure the physical link before choosing the final schedule.
 
-The existing Multiprotocol implementation has `JIABAILE_STD` and `JIABAILE_GYRO`, but the actual 1:36 PAN7420 car has not been tested against it.
+## PC / ROS 2 transport
 
-Possible outcomes:
-
-1. **bind works immediately** — use the existing implementation;
-2. **same PHY, different bind / packet details** — adapt the existing implementation;
-3. **different PHY** — capture / reverse the stock 1:36 remote.
-
-Because PAN742 SDK exposes XN297L-compatible radio examples, outcome 2 is considered plausible, but this is still a hypothesis.
-
-## PC / ROS 2 USB transport
-
-For a Linux ROS 2 host, a clean design is:
-
-```text
-rclcpp node
-  |
-/dev/hidrawX
-  |
-USB HID interrupt OUT
-  |
-XIAO
-```
-
-Potential command report:
-
-```text
-seq
-car_id
-throttle
-steering
-gyro
-flags
-reserved...
-```
-
-### Latency design rule: latest command wins
-
-Do not queue old steering/throttle commands.
-
-Recommended model:
-
-```text
-USB packet arrives
-        |
-latest_command = packet
-        |
-RF scheduler reads latest_command at its next slot
-```
-
-If ten PC commands arrive before the next RF slot, older commands should be discarded rather than queued.
-
-This prevents command backlog from turning temporary host jitter into persistent control latency.
-
-### USB timing
-
-A 1 ms HID interrupt interval is a reasonable first target.
-
-The RF timing should be generated on the XIAO by a hardware timer / deterministic task, not by asking Linux/Windows to sleep for the exact Jiabaile packet period.
-
-For the existing `JIABAILE_GYRO` implementation the packet period is 8205 us, so the stock protocol itself is likely a larger latency contributor than SPI or USB.
+The current native USB CDC implementation is sufficient for direct control. Preserve the latest-command-wins behavior and local RF scheduling; avoid queues of obsolete commands. USB HID and a C++ hidraw node remain optional alternatives, not requirements or measured improvements. The existing native CDC bridge is not a USB-to-UART adapter.
 
 ## Multiple cars
 
@@ -256,12 +171,9 @@ Concept:
 PC -> USB -> XIAO Nordic -> direct proprietary 2.4 GHz -> car
 ```
 
-This is aesthetically better than XIAO + nRF24, but currently higher risk because the known XN297/Jiabaile code must be ported from nRF24 register behavior to Nordic RADIO/ESB primitives and validated over the air.
+This would avoid the external radio and its SPI connection, but requires a validated XN297 framing/RADIO port. Existing work on nRF51 (radiobit) is a starting point, not a proven nRF52840 Jiabaile solution. The reported ±300 kHz handset deviation introduces another PHY compatibility question: Nordic's fixed 1 Mbps modes do not expose arbitrary deviation settings. See [external research](external-research.md).
 
-Suggested order:
-
-1. prove the protocol using a real nRF24L01;
-2. only then port to Nordic if a one-board transmitter is worth the effort.
+There is no current need to replace the working XN297LBW hardware with this experimental design.
 
 ## Fallback: remove PAN and install a XIAO
 
@@ -367,7 +279,7 @@ or use a proper differential probe.
 - exact identity of the SOP-8 motor driver;
 - exact identity of `Y1`;
 - exact role of PAN20;
-- exact 1:36 RF packet format;
+- complete stock 1:36 RF behavior beyond the [working TX profile](radio-protocol.md);
 - whether stock PAN flash is read-protected;
 - whether the PY32F030 flash loader works unchanged on this PAN7420;
 - whether XIAO Nordic can reproduce the stock RF format without an external nRF24;
