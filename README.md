@@ -9,6 +9,10 @@ Engineering notes for the Jiabaile/JBL 1:36 gyro car (3611/3611A family, PAN7420
 - Retain the original PCB, power latch, charger, motor driver, servo and lights.
 - Raise motor PWM above the audible range if the hardware allows it.
 
+## Bench update — 2026-12-24
+
+The [PAN7420 and XIAO bench notes](docs/experiments.md#motor-wake-and-imu-telemetry) cover the low-duty restart failure, the fixed 2482 MHz link and raw accelerometer readings. The December 12 snapshot below describes the earlier stock-car setup.
+
 ## Status — 2026-12-12
 
 | Area | Status |
@@ -33,7 +37,7 @@ Receiving the stock remote was a test of the RX path for future car telemetry, n
 - [External research](docs/external-research.md) — datasheets, SDKs and existing implementations.
 - [Design notes](docs/design-notes.md) — future work and unverified ideas.
 
-## Next steps
+## Original next steps (2026-12-12)
 
 1. Preserve the stock firmware if readable: verify SWD pins, connect non-destructively, identify the MCU and attempt a flash dump before any erase.
 2. Develop and validate PAN7420 firmware, including safe startup and actuator control.

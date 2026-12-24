@@ -60,7 +60,7 @@ The current [car configuration](https://github.com/MichaelShulga/racing43/blob/d
 
 **Reproduction caveat:** the calibration comment specifies speed mode 2, but the current [Protocol.h](https://github.com/MichaelShulga/racing43/blob/d1f7e61d6134fe3e1555ed31a92c22b5123b4fc0/firmware/jiabaile36/Protocol.h) sends 0x01 (middle speed). The exact calibration firmware/setting needs confirmation before comparing results. Raw calibration runs and successful full MPC laps were not found in the reviewed repositories.
 
-## Outstanding tests
+## Outstanding tests at the time of the stock-car experiments
 
 - Non-destructive PAN7420 SWD connection and original flash backup.
 - Car-side firmware and actual bidirectional command/telemetry link.
@@ -68,3 +68,15 @@ The current [car configuration](https://github.com/MichaelShulga/racing43/blob/d
 - Multiple cars and realistic per-car update rates.
 
 A local TX_DS flag is not an ACK from the car. Lack of telemetry from the stock car is not evidence that the radio cannot receive.
+
+## Motor wake and IMU telemetry
+
+On 2026-12-24 three LMS runs lost drive after the first 100 ms command at duty 1/1000. The receiver continued to acknowledge packets. With all wheels lifted, the operator tested 300 → d → 300 → 0 → 300 using [motor_wake.py](https://github.com/MichaelShulga/racing43/blob/116e90ea438aa11f9046478b6b99759f69771366/tools/motor_wake.py). Only d = 1 failed to resume until the explicit zero. Values 0, 2, 3, 5 and 10 worked.
+
+At approximately 24 kHz one timer count lasts about 42 ns. Remote60 generates a first period with at least 601 counts on a traction start from two zero compare registers. A tiny pulse may let the bridge sleep while the nonzero register prevents that start sequence. The sleep state and pin waveform were not measured.
+
+The [firmware revision](https://github.com/MichaelShulga/racing43/commit/116e90ea438aa11f9046478b6b99759f69771366) maps 1 and 2 to zero before the start check on PAN7420. The extra count is a margin. Both stock handset traction paths and XIAO use this rule. Equal XIAO brake inputs use the same threshold. Radio telemetry still reports the transmitted command. The firmware passed emulated motor checks. Repeat the lifted-wheel test with the battery connected before driving.
+
+XIAO uses fixed channel 82 (2482 MHz), with the stock transmitter on 15. The 12-byte reply appends two signed SC7I22 readings from registers 0x0C–0x0F to the original counter, gyro Z, ADC and sequence echo. The 28-byte USB report carries these to ROS. Join /accel to /telemetry by timestamp_us and seq. Sensor axes, scale and independent sample rate still need calibration.
+
+Both devices were backed up, programmed and verified by readback. With the battery disconnected and the car powered from ST-Link, a four-second neutral test returned 1597 matching replies in 1601 attempts with no USB sequence gaps.
